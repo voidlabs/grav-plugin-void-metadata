@@ -32,6 +32,10 @@ final class SitemapIntegration
             $entry->route = $route;
             $entry->lang = $language;
             $entry->home = $route === '/';
+            if (!isset($physicalRoutes[rawurldecode($route)])) {
+                $entry->title = $row['title'] ?? $entry->title;
+                $entry->description = $row['description'] ?? $entry->description;
+            }
             $entry->title = $entry->title ?: rawurldecode($route);
             $entry->markdown = rtrim($root, '/') . ($route === '/' ? '/index' : $route) . '.md';
             $entry->lastmod = $row['lastmod'] ?? date('c', (int) ($row['modified'] ?? 0));

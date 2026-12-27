@@ -114,3 +114,16 @@ changefreq o priority; lastmod segue la policy ordinaria di void-metadata.
 Non richiede Sitemap quando il plugin ufficiale non e' installato.
 Impostare `official_sitemap: false` per lasciare a Sitemap la propria selezione.
 Le esclusioni e le mappe rimangono configurazione del sito, non del pacchetto.
+
+## Markdown and virtual collections
+
+Set `markdown.description_limit` to a positive character count to shorten
+automatic descriptions in Grav's Markdown frontmatter. Explicit metadata is
+preserved unless `markdown.preserve_explicit_description` is false.
+Enable `markdown.include_modified` to emit an editorial modification date
+strictly after publication. The public `editorialModified($page)` helper
+returns the same normalized date or null. Both features default to off.
+
+Virtual route providers can supply plain text `title` and `description`
+for Sitemap. Optional `virtual_metadata` overrides are keyed by decoded
+absolute path and apply only to routes already selected for the sitemap.

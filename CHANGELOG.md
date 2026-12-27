@@ -1,3 +1,9 @@
+# v0.4.0
+## 12/27/2026
+
+- Add opt-in Markdown description limits and editorial modification dates.
+- Accept titles and descriptions for virtual sitemap entries.
+
 # v0.3.0
 ## 11/27/2026
 

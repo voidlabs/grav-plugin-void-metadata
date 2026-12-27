@@ -16,10 +16,11 @@ function testSitemapIntegration(): void
         $home->hreflangs = [['hreflang' => 'it', 'href' => $root . '/it']];
         $rows = [
             ['url' => $root . '/', 'modified' => 1700000000],
-            ['url' => $root . $virtual, 'lastmod' => '2026-01-01T00:00:00+00:00', 'priority' => '0.6'],
+            ['url' => $root . $virtual, 'lastmod' => '2026-01-01T00:00:00+00:00', 'priority' => '0.6', 'title' => 'Topic', 'description' => 'Details'],
             ['url' => $root . '/private', 'modified' => 1700000000],
         ];
         $entries = \VoidLabs\Metadata\SitemapIntegration::entries($rows, [$home], $root, 'it', ['/' => true, '/private' => true]);
+        check($entries[$root . $virtual]->title === 'Topic' && $entries[$root . $virtual]->description === 'Details', 'Virtual metadata lost.');
         check(count($entries) === 2, 'Sitemap: virtual page lost or protected physical page restored.');
         check($entries[$root . '/']->markdown === $root . '/index.md', 'Sitemap: invalid home Markdown URL.');
         check($entries[$root . $virtual]->markdown === $root . $virtual . '.md', 'Sitemap: missing virtual Markdown URL.');

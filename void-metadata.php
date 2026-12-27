@@ -16,10 +16,60 @@ final class VoidMetadataPlugin extends Plugin
     public static function getSubscribedEvents(): array
     {
         return [
+            'onMarkdownOutputFrontmatter' => ['onMarkdownOutputFrontmatter', 0],
             'onTwigInitialized' => ['onTwigInitialized', 0],
             'onPageHeaders' => ['onPageHeaders', 0],
             'onSitemapProcessed' => ['onSitemapProcessed', 0],
         ];
+    }
+
+    public function onMarkdownOutputFrontmatter($event): void
+    {
+        $data = $event['frontmatter'];
+        $page = $event['page'];
+        $options = (array) $this->config->get('plugins.void-metadata.markdown', []);
+        $limit = (int) ($options['description_limit'] ?? 0);
+        $explicit = $page->header()->metadata['description'] ?? '';
+        if ($limit > 0 && is_string($data['description'] ?? null)
+            && (!(is_string($explicit) && trim($explicit) !== '') || !($options['preserve_explicit_description'] ?? true))) {
+            $text = trim((string) preg_replace('/\s+/u', ' ', $data['description']));
+            if (!preg_match('/[\pL\pN]/u', $text)) {
+                unset($data['description']);
+            } else {
+                $data['description'] = $this->shortDescription($text, $limit);
+            }
+        }
+        if (($options['include_modified'] ?? false) && !isset($data['modified'])) {
+            $modified = $this->editorialModified($page);
+            if ($modified !== null) $data['modified'] = $modified;
+        }
+        $event['frontmatter'] = $data;
+    }
+
+    /** Only explicit editorial dates, with the same precision as Grav Markdown. */
+    public function editorialModified(mixed $page): ?string
+    {
+        $output = $this->grav['markdown_output'] ?? null;
+        if (!$page || !$output || !method_exists($output, 'editorialDate')) return null;
+        $header = $page->header();
+        $published = $output->editorialDate($header->date ?? null, $page);
+        $modified = $output->editorialDate($header->modified ?? null, $page);
+        if (!$published || !$modified) return null;
+        $start = strtotime($published);
+        $end = strtotime($modified);
+        return $start !== false && $end !== false && $end > $start ? $modified : null;
+    }
+
+    private function shortDescription(string $text, int $limit): string
+    {
+        if ($this->length($text) <= $limit) return $text;
+        $prefix = $this->slice($text, 0, $limit);
+        if (preg_match('/^(.+[.!?])\s/u', $prefix, $match) && $this->length($match[1]) >= $limit * 0.6) {
+            return $match[1];
+        }
+        $short = preg_replace('/\s+\S*$/u', '', $prefix);
+        if ($short === $prefix) $short = $this->slice($text, 0, $limit - 1);
+        return rtrim($short, " ,:;-") . '…';
     }
 
     /** Use the official Sitemap renderer without losing local/virtual selections. */
@@ -106,7 +156,7 @@ final class VoidMetadataPlugin extends Plugin
         return $url !== '' ? $url : $root . (string) $page->route();
     }
 
-    /** @return list<array{url:string,modified:int}> */
+    /** @return list<array{url:string,modified:int,title?:string,description?:string}> */
     public function sitemapEntries(): array
     {
         $excluded = array_map('strval', (array) $this->config->get('plugins.void-metadata.sitemap_excluded_templates', ['sitemap', 'feed', 'error', 'search']));
@@ -153,11 +203,21 @@ final class VoidMetadataPlugin extends Plugin
                 }
                 $virtualRoutes = [];
             }
+            $overrides = (array) $this->config->get('plugins.void-metadata.virtual_metadata', []);
             foreach ($virtualRoutes as $virtual) {
                 $route = (string) ($virtual['route'] ?? '');
                 if ($route === '' || ($virtual['sitemap'] ?? true) !== true || $this->isNoindexRoute($route)) continue;
                 $url = \VoidLabs\Metadata\SitemapRenderer::normalizeUrl($root, '/' . ltrim($route, '/'));
-                if ($url !== null) $entries[$url] = ['url' => $url, 'modified' => max($latestModified, (int) ($virtual['modified'] ?? 0))];
+                if ($url === null) continue;
+                $row = ['url' => $url, 'modified' => max($latestModified, (int) ($virtual['modified'] ?? 0))];
+                $override = $overrides['/' . ltrim(rawurldecode($route), '/')] ?? [];
+                foreach (['title', 'description'] as $field) {
+                    $value = $override[$field] ?? $virtual[$field] ?? null;
+                    if (is_string($value) && trim($value) !== '') {
+                        $row[$field] = trim((string) preg_replace('/\s+/u', ' ', $value));
+                    }
+                }
+                $entries[$url] = $row;
             }
         }
         ksort($entries, SORT_NATURAL | SORT_FLAG_CASE);

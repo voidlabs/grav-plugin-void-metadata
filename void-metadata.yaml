@@ -6,3 +6,8 @@ content_types:
 sitemap_excluded_templates: [sitemap, feed, error, search]
 
 official_sitemap: true
+markdown:
+  description_limit: 0
+  preserve_explicit_description: true
+  include_modified: false
+virtual_metadata: {}

@@ -169,6 +169,31 @@ namespace {
         if (!$condition) $failures[] = $message;
     };
 
+    $md = new VoidMetadataPlugin();
+    $md->config = new TestConfig();
+    $md->grav['markdown_output'] = new class {
+        public function editorialDate($value, $page): ?string { return $value ?: null; }
+    };
+    $header = (object) ['date' => '2025-01-02', 'modified' => '2025-01-03'];
+    $page = new class($header) {
+        public function __construct(private object $header) {}
+        public function header(): object { return $this->header; }
+    };
+    $long = "Perché   questa è una descrizione\nmolto lunga.";
+    $event = new ArrayObject(['page' => $page, 'frontmatter' => ['description' => $long]]);
+    $md->onMarkdownOutputFrontmatter($event);
+    $check($event['frontmatter'] === ['description' => $long], 'Markdown options must default to off.');
+    $md->config = new TestConfig(['plugins.void-metadata.markdown' => ['description_limit' => 20, 'include_modified' => true]]);
+    $md->onMarkdownOutputFrontmatter($event);
+    $check($event['frontmatter'] === ['description' => 'Perché questa è una…', 'modified' => '2025-01-03'], 'Markdown metadata mismatch.');
+    $header->metadata = ['description' => $long];
+    foreach (['2025-01-02', '2025-01-01', '', 'invalid'] as $date) {
+        $header->modified = $date;
+        $event['frontmatter'] = ['description' => $long];
+        $md->onMarkdownOutputFrontmatter($event);
+        $check($event['frontmatter'] === ['description' => $long], 'Explicit description changed or invalid modification date emitted.');
+    }
+
     $bodyDescription = $plugin->description(new TestPage('<p>Prima &amp; dopo</p>'));
     $check($bodyDescription === 'Prima & dopo', 'La description non estrae e decodifica il testo HTML.');
     $check($plugin->description(new TestPage('Testo ignorato', pageHeader: new TestHeader(['description' => '  Override  ']))) === 'Override', 'Override description non applicato.');
